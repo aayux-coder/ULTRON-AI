@@ -1,0 +1,341 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --ultron-bg: #f4f4f6;
+    --ultron-text: #111113;
+    --ultron-muted: #52525b;
+    --ultron-glass-bg: rgba(255, 255, 255, 0.78);
+    --ultron-glass-border: rgba(17, 17, 19, 0.14);
+    --ultron-glass-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.14);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --ultron-bg: #000000;
+    --ultron-text: #fafafa;
+    --ultron-muted: #a1a1aa;
+    --ultron-glass-bg: rgba(0, 0, 0, 0.55);
+    --ultron-glass-border: rgba(255, 255, 255, 0.16);
+    --ultron-glass-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.72);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--ultron-text);
+    background-color: var(--ultron-bg);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(161, 161, 170, 0.1);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(161, 161, 170, 0.35);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(228, 228, 231, 0.55);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-pixel {
+  font-family: "BubbledotICG-FinePos", "Inter", ui-sans-serif, sans-serif;
+}
+
+.font-serif-italic {
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-style: italic;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.glass-panel {
+  background: var(--ultron-glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--ultron-glass-border);
+  box-shadow: var(--ultron-glass-shadow);
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.glass-panel-hover {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.glass-panel-hover:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+:root:not(.dark) .glass-panel-hover:hover {
+  border-color: rgba(17, 17, 19, 0.26);
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes ultron-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-landing-enter {
+  animation: ultron-fade-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-landing-enter-1 {
+  animation: ultron-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-landing-enter-2 {
+  animation: ultron-fade-up 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-landing-enter-3 {
+  animation: ultron-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.animate-app-enter {
+  animation: ultron-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Liquid metal pill hover sheen */
+.metallic-pill-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.metallic-pill-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.metallic-pill-shine:hover::after {
+  transform: translateX(120%) skewX(-20deg);
+}
+
+/* ============================================================================
+   Authenticated AXON-Inspired Motion-Research Workspace (.ultron-auth-workspace)
+   Strictly scoped so public landing/login UI stays completely isolated.
+   ============================================================================ */
+
+.ultron-auth-workspace {
+  --axon-bg: #050507;
+  --axon-surface: rgba(11, 11, 16, 0.74);
+  --axon-surface-elevated: rgba(15, 15, 21, 0.84);
+  --axon-accent: #aa88ff;
+  --axon-accent-soft: #d7c8ff;
+  --axon-text: #dddddd;
+  --axon-muted: #8a8a8a;
+  --axon-border: #2a2a2a;
+  --axon-mono: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+  background-color: var(--axon-bg);
+  color: var(--axon-text);
+}
+
+:root:not(.dark) .ultron-auth-workspace {
+  --axon-bg: #f3f3f6;
+  --axon-surface: rgba(255, 255, 255, 0.82);
+  --axon-surface-elevated: rgba(255, 255, 255, 0.92);
+  --axon-accent: #734ce0;
+  --axon-accent-soft: #5935c7;
+  --axon-text: #16161c;
+  --axon-muted: #5a5a66;
+  --axon-border: rgba(22, 22, 28, 0.14);
+  background-color: var(--axon-bg);
+  color: var(--axon-text);
+}
+
+.ultron-auth-workspace .font-mono,
+.ultron-auth-workspace .lab-mono {
+  font-family: var(--axon-mono);
+}
+
+.ultron-motion-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+}
+
+:root:not(.dark) .ultron-motion-grid {
+  background-image:
+    linear-gradient(to right, rgba(22, 22, 28, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 22, 28, 0.04) 1px, transparent 1px);
+}
+
+.ultron-auth-workspace .glass-panel {
+  background: var(--axon-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--axon-border);
+  box-shadow:
+    inset 0 1px 0 rgba(215, 200, 255, 0.06),
+    0 18px 44px rgba(0, 0, 0, 0.52);
+}
+
+:root:not(.dark) .ultron-auth-workspace .glass-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 14px 36px rgba(15, 18, 30, 0.08);
+}
+
+.ultron-auth-workspace .glass-panel-hover:hover {
+  border-color: rgba(170, 136, 255, 0.42);
+}
+
+.ultron-auth-workspace .axon-composer {
+  background: rgba(9, 9, 13, 0.84);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(215, 200, 255, 0.05),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ultron-auth-workspace .axon-composer:focus-within {
+  border-color: rgba(170, 136, 255, 0.58);
+  box-shadow:
+    inset 0 0 0 1px rgba(170, 136, 255, 0.2),
+    0 0 24px rgba(170, 136, 255, 0.14),
+    0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+:root:not(.dark) .ultron-auth-workspace .axon-composer {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(22, 22, 28, 0.16);
+  box-shadow: 0 12px 30px rgba(15, 18, 30, 0.08);
+}
+
+:root:not(.dark) .ultron-auth-workspace .axon-composer:focus-within {
+  border-color: rgba(115, 76, 224, 0.6);
+  box-shadow:
+    inset 0 0 0 1px rgba(115, 76, 224, 0.2),
+    0 0 0 4px rgba(170, 136, 255, 0.14);
+}
+
+.ultron-auth-workspace .axon-btn-primary {
+  color: #07050c;
+  background: linear-gradient(180deg, #d7c8ff 0%, #aa88ff 100%);
+  border: 1px solid rgba(215, 200, 255, 0.65);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 20px rgba(170, 136, 255, 0.22);
+  transition: filter 0.2s ease, transform 0.15s ease;
+}
+
+.ultron-auth-workspace .axon-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.ultron-auth-workspace .axon-chip {
+  border-radius: 4px;
+  border: 1px solid #2a2a2a;
+  background: rgba(14, 14, 20, 0.72);
+  color: #dddddd;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.ultron-auth-workspace .axon-chip:hover {
+  border-color: rgba(170, 136, 255, 0.55);
+  color: #d7c8ff;
+  background: rgba(170, 136, 255, 0.08);
+}
+
+:root:not(.dark) .ultron-auth-workspace .axon-chip {
+  border: 1px solid rgba(22, 22, 28, 0.15);
+  background: rgba(255, 255, 255, 0.78);
+  color: #272730;
+}
+
+:root:not(.dark) .ultron-auth-workspace .axon-chip:hover {
+  border-color: rgba(115, 76, 224, 0.5);
+  color: #4f2db3;
+  background: rgba(170, 136, 255, 0.12);
+}
+
+.ultron-auth-workspace :where(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid #aa88ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-landing-enter,
+  .animate-landing-enter-1,
+  .animate-landing-enter-2,
+  .animate-landing-enter-3,
+  .animate-app-enter,
+  .animate-pulse-ring {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .metallic-pill-shine::after {
+    display: none;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+  }
+}
