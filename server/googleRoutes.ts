@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
+import { requireFirebaseAuth } from './firebaseAuth.ts';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   getStoredTokenMetadata,
@@ -78,6 +79,17 @@ function sanitizeUid(raw: unknown): string {
   const trimmed = raw.trim();
   if (!/^[a-zA-Z0-9._:-]{6,128}$/.test(trimmed)) return '';
   return trimmed;
+}
+
+function getAuthorizedUid(res: express.Response, raw: unknown): string {
+  const requestedUid = sanitizeUid(raw);
+  const verifiedUid = typeof res.locals.firebaseUid === 'string' ? res.locals.firebaseUid : '';
+
+  if (verifiedUid) {
+    return requestedUid === verifiedUid ? verifiedUid : '';
+  }
+
+  return res.locals.localAuthBypass === true ? requestedUid : '';
 }
 
 function base64UrlEncode(buf: Buffer): string {
@@ -260,9 +272,21 @@ function renderOAuthCallbackPage(params: {
 function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   const router = express.Router();
 
+  // The OAuth callback comes from Google and is protected by the stored state
+  // and PKCE verifier. Every browser-initiated API request requires Firebase
+  // authentication in production.
+  const requireAuth = requireFirebaseAuth(isDev);
+  router.use((req, res, next) => {
+    if (req.path === '/api/google/oauth/callback') {
+      next();
+      return;
+    }
+    requireAuth(req, res, next);
+  });
+
   // 1. GET /api/integrations/health
   router.get('/api/integrations/health', (req, res) => {
-    const uid = sanitizeUid(req.query.uid);
+    const uid = getAuthorizedUid(res, req.query.uid);
     const oauthCfg = getGoogleOAuthConfig();
     const ytKey = getYouTubeApiKey();
     const mapsKey = getMapsApiKey();
@@ -335,7 +359,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
 
   // 2. OAuth Connect endpoints (Calendar & Gmail)
   const handleConnect = (service: OAuthGoogleService) => (req: express.Request, res: express.Response) => {
-    const uid = sanitizeUid(req.body?.uid ?? req.query.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid ?? req.query.uid);
     if (!uid) {
       res.status(400).json({
         error: 'AUTH_UID_REQUIRED',
@@ -517,7 +541,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
       res.status(400).json({ error: 'INVALID_SERVICE' });
       return;
     }
-    const uid = sanitizeUid(req.body?.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid);
     if (!uid) {
       res.status(400).json({ error: 'AUTH_UID_REQUIRED' });
       return;
@@ -528,7 +552,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
 
   // 5. Google Calendar Events: GET, POST, PATCH, DELETE
   router.get('/api/google/calendar/events', async (req, res) => {
-    const uid = sanitizeUid(req.query.uid);
+    const uid = getAuthorizedUid(res, req.query.uid);
     if (!uid) {
       res.status(400).json({ error: 'AUTH_UID_REQUIRED', message: 'User ID required.' });
       return;
@@ -605,7 +629,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   });
 
   router.post('/api/google/calendar/events', async (req, res) => {
-    const uid = sanitizeUid(req.body?.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid);
     if (!uid) {
       res.status(400).json({ error: 'AUTH_UID_REQUIRED', message: 'User ID required.' });
       return;
@@ -700,7 +724,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   });
 
   router.patch('/api/google/calendar/events/:eventId', async (req, res) => {
-    const uid = sanitizeUid(req.body?.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid);
     const eventId = req.params.eventId;
     if (!uid || !eventId) {
       res.status(400).json({ error: 'INVALID_REQUEST' });
@@ -767,7 +791,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   });
 
   router.delete('/api/google/calendar/events/:eventId', async (req, res) => {
-    const uid = sanitizeUid(req.body?.uid ?? req.query.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid ?? req.query.uid);
     const confirmed = req.body?.confirmed === true || req.query.confirmed === 'true';
     const eventId = req.params.eventId;
 
@@ -812,7 +836,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
 
   // 6. Gmail Search, Read, Draft, Send
   const handleGmailSearch = async (req: express.Request, res: express.Response) => {
-    const uid = sanitizeUid(req.body?.uid ?? req.query.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid ?? req.query.uid);
     const q = String(req.body?.q ?? req.query.q ?? '').trim();
     if (!uid) {
       res.status(400).json({ error: 'AUTH_UID_REQUIRED', message: 'User ID required.' });
@@ -892,7 +916,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   router.post('/api/google/gmail/search', handleGmailSearch);
 
   router.get('/api/google/gmail/message/:messageId', async (req, res) => {
-    const uid = sanitizeUid(req.query.uid);
+    const uid = getAuthorizedUid(res, req.query.uid);
     const messageId = req.params.messageId;
     if (!uid || !messageId) {
       res.status(400).json({ error: 'INVALID_REQUEST' });
@@ -1038,7 +1062,7 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
 
   // Explicit final confirmation required to send email
   router.post('/api/google/gmail/send', async (req, res) => {
-    const uid = sanitizeUid(req.body?.uid);
+    const uid = getAuthorizedUid(res, req.body?.uid);
     const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
     const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';

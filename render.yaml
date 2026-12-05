@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: ultron
+    runtime: node
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Keep production deployments manual until staging checks are established.
+    autoDeployTrigger: 'off'

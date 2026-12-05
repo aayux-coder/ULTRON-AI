@@ -10,6 +10,7 @@ import type {
   WebSource,
 } from '../types/ultron';
 import { getTodayIso } from '../utils/taskHelpers';
+import { getFirebaseIdToken } from './firebase';
 
 function getApiBaseUrl(): string {
   const explicit = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -20,9 +21,13 @@ function getApiBaseUrl(): string {
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const base = getApiBaseUrl();
   const primaryUrl = `${base}${path}`;
+  const token = await getFirebaseIdToken();
+  const headers = new Headers(init?.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const authenticatedInit: RequestInit = { ...init, headers };
 
   try {
-    const res = await fetch(primaryUrl, init);
+    const res = await fetch(primaryUrl, authenticatedInit);
     // If Vite proxy isn't active on an alternate local port, fallback directly to :3001
     if (
       !base &&
@@ -30,7 +35,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
       typeof window !== 'undefined' &&
       (window.location.port === '5173' || window.location.port === '5174')
     ) {
-      return await fetch(`http://localhost:3001${path}`, init);
+      return await fetch(`http://localhost:3001${path}`, authenticatedInit);
     }
     return res;
   } catch (err) {
@@ -39,7 +44,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
       typeof window !== 'undefined' &&
       (window.location.port === '5173' || window.location.port === '5174')
     ) {
-      return await fetch(`http://localhost:3001${path}`, init);
+      return await fetch(`http://localhost:3001${path}`, authenticatedInit);
     }
     throw err;
   }

@@ -17,6 +17,7 @@ import {
   type HistoryTurn,
 } from './geminiService.ts';
 import { createGoogleIntegrationsRouter } from './googleRoutes.ts';
+import { requireFirebaseAuth } from './firebaseAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,6 +36,13 @@ const ALLOWED_ORIGINS = new Set([
   `http://127.0.0.1:${PORT}`,
 ]);
 
+// Production frontend origin (for example, https://ultron.onrender.com).
+// Keep it configurable so staging and production can use separate domains.
+const appOrigin = process.env.APP_ORIGIN?.trim().replace(/\/+$/, '');
+if (appOrigin) {
+  ALLOWED_ORIGINS.add(appOrigin);
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -50,6 +58,7 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(createGoogleIntegrationsRouter(IS_DEV));
+const requireAuth = requireFirebaseAuth(IS_DEV);
 
 function getEnvConfig() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
@@ -87,7 +96,7 @@ app.get('/api/status', (_req, res) => {
 });
 
 // Active connection test endpoint (used by "Retry Connection" and Settings verification)
-app.post('/api/health/verify', async (_req, res) => {
+app.post('/api/health/verify', requireAuth, async (_req, res) => {
   const cfg = getEnvConfig();
 
   let geminiState: 'unconfigured' | 'connected' | 'error' = 'unconfigured';
@@ -157,7 +166,7 @@ function formatElevenLabsError(status: number, isDev: boolean): string {
   }
 }
 
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', requireAuth, async (req, res) => {
   const cfg = getEnvConfig();
   const body = (req.body || {}) as {
     message?: string;
@@ -214,7 +223,7 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-app.post('/api/plan', async (req, res) => {
+app.post('/api/plan', requireAuth, async (req, res) => {
   const cfg = getEnvConfig();
   const body = (req.body || {}) as {
     tasks?: ServerTask[];
@@ -271,7 +280,7 @@ app.post('/api/plan', async (req, res) => {
   }
 });
 
-app.post('/api/speak', async (req, res) => {
+app.post('/api/speak', requireAuth, async (req, res) => {
   const cfg = getEnvConfig();
   const body = (req.body || {}) as { text?: string };
   const cleaned = cleanTextForSpeech(typeof body.text === 'string' ? body.text : '');
@@ -389,10 +398,10 @@ if (process.env.NODE_ENV === 'production' || process.argv.includes('--prod')) {
   });
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   const cfg = getEnvConfig();
   console.log(
-    `[ULTRON Server] Listening on http://localhost:${PORT} | Gemini: ${
+    `[ULTRON Server] Listening on port ${PORT} | Gemini: ${
       cfg.geminiConfigured ? 'CONFIGURED' : 'UNCONFIGURED (DEMO)'
     } | ElevenLabs: ${cfg.elevenLabsConfigured ? 'CONFIGURED' : 'UNCONFIGURED'}`,
   );

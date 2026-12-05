@@ -50,6 +50,11 @@ export function getFirebaseAuth(): Auth | null {
   return auth;
 }
 
+export async function getFirebaseIdToken(): Promise<string | null> {
+  const user = auth?.currentUser;
+  return user ? user.getIdToken() : null;
+}
+
 export function mapFirebaseUser(user: User): AuthUserProfile {
   return {
     uid: user.uid,
