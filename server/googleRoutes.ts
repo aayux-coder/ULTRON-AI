@@ -273,11 +273,13 @@ function createGoogleIntegrationsRouter(isDev: boolean): express.Router {
   const router = express.Router();
 
   // The OAuth callback comes from Google and is protected by the stored state
-  // and PKCE verifier. Every browser-initiated API request requires Firebase
-  // authentication in production.
+  // and PKCE verifier. Every Google/integration API request requires Firebase
+  // authentication in production. Do not attach this guard to the whole app:
+  // Render must be able to call the public /api/health endpoint.
   const requireAuth = requireFirebaseAuth(isDev);
-  router.use((req, res, next) => {
-    if (req.path === '/api/google/oauth/callback') {
+  router.use(['/api/integrations', '/api/youtube', '/api/maps'], requireAuth);
+  router.use('/api/google', (req, res, next) => {
+    if (req.path === '/oauth/callback') {
       next();
       return;
     }
