@@ -74,6 +74,14 @@ function getEnvConfig() {
   };
 }
 
+function getSafeUpstreamErrorDetail(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw
+    .replace(/(?:AIza|AQ\.)[A-Za-z0-9_-]+/g, '[REDACTED]')
+    .replace(/\s+/g, ' ')
+    .slice(0, 700);
+}
+
 function buildHealthSummary() {
   const cfg = getEnvConfig();
   return {
@@ -214,7 +222,9 @@ app.post('/api/chat', requireAuth, async (req, res) => {
     res.json(result);
   } catch (err) {
     const parsed = parseGeminiError(err, IS_DEV);
-    console.error(`[ULTRON /api/chat error] status=${parsed.status} code=${parsed.code}`);
+    console.error(
+      `[ULTRON /api/chat error] status=${parsed.status} code=${parsed.code} detail=${getSafeUpstreamErrorDetail(err)}`,
+    );
     res.status(parsed.status).json({
       error: parsed.code,
       status: parsed.status,
