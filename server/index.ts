@@ -10,12 +10,12 @@ import {
   type ServerTask,
 } from './demoEngine.ts';
 import {
-  generateDailyPlanWithGemini,
-  parseGeminiError,
+  generateDailyPlanWithAi,
+  parseAiError,
   processUltronChat,
-  verifyGeminiConnection,
+  verifyAiConnection,
   type HistoryTurn,
-} from './geminiService.ts';
+} from './aiService.ts';
 import { createGoogleIntegrationsRouter } from './googleRoutes.ts';
 import { requireFirebaseAuth } from './firebaseAuth.ts';
 
@@ -61,14 +61,20 @@ app.use(createGoogleIntegrationsRouter(IS_DEV));
 const requireAuth = requireFirebaseAuth(IS_DEV);
 
 function getEnvConfig() {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const groqKey = process.env.GROQ_API_KEY?.trim() || '';
+  const tavilyKey = process.env.TAVILY_API_KEY?.trim() || '';
+  const groqModel = process.env.GROQ_MODEL?.trim() || '';
   const elevenKey = process.env.ELEVENLABS_API_KEY?.trim() || '';
   const elevenVoiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || '';
   return {
-    geminiKey,
+    groqKey,
+    tavilyKey,
+    groqModel,
     elevenKey,
     elevenVoiceId: elevenVoiceId || DEFAULT_VOICE_ID,
-    geminiConfigured: geminiKey.length > 0,
+    // The legacy "gemini" keys in the browser health shape are kept so older clients keep working.
+    geminiConfigured: groqKey.length > 0,
+    tavilyConfigured: tavilyKey.length > 0,
     elevenLabsConfigured: elevenKey.length > 0,
     elevenLabsVoiceIdConfigured: elevenVoiceId.length > 0,
   };
@@ -77,7 +83,7 @@ function getEnvConfig() {
 function getSafeUpstreamErrorDetail(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   return raw
-    .replace(/(?:AIza|AQ\.)[A-Za-z0-9_-]+/g, '[REDACTED]')
+    .replace(/(?:AIza|AQ\.|gsk_)[A-Za-z0-9_-]+/g, '[REDACTED]')
     .replace(/\s+/g, ' ')
     .slice(0, 700);
 }
@@ -108,15 +114,17 @@ app.post('/api/health/verify', requireAuth, async (_req, res) => {
   const cfg = getEnvConfig();
 
   let geminiState: 'unconfigured' | 'connected' | 'error' = 'unconfigured';
-  let geminiMessage = 'GEMINI_API_KEY is not configured. Running in Demo Mode.';
+  let geminiMessage = 'GROQ_API_KEY is not configured. Running in Demo Mode.';
 
   if (cfg.geminiConfigured) {
     try {
-      await verifyGeminiConnection(cfg.geminiKey);
+      await verifyAiConnection({ groqApiKey: cfg.groqKey, model: cfg.groqModel });
       geminiState = 'connected';
-      geminiMessage = 'Gemini API verified and reachable.';
+      geminiMessage = cfg.tavilyConfigured
+        ? 'Groq AI and Tavily web search are configured.'
+        : 'Groq AI is connected. Add TAVILY_API_KEY to enable live web search.';
     } catch (err) {
-      const parsed = parseGeminiError(err, IS_DEV);
+      const parsed = parseAiError(err, IS_DEV);
       geminiState = 'error';
       geminiMessage = parsed.userMessage;
     }
@@ -210,7 +218,9 @@ app.post('/api/chat', requireAuth, async (req, res) => {
 
   try {
     const result = await processUltronChat({
-      apiKey: cfg.geminiKey,
+      groqApiKey: cfg.groqKey,
+      tavilyApiKey: cfg.tavilyKey || undefined,
+      model: cfg.groqModel || undefined,
       message,
       history,
       tasks,
@@ -221,7 +231,7 @@ app.post('/api/chat', requireAuth, async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    const parsed = parseGeminiError(err, IS_DEV);
+    const parsed = parseAiError(err, IS_DEV);
     console.error(
       `[ULTRON /api/chat error] status=${parsed.status} code=${parsed.code} detail=${getSafeUpstreamErrorDetail(err)}`,
     );
@@ -264,8 +274,9 @@ app.post('/api/plan', requireAuth, async (req, res) => {
   }
 
   try {
-    const plan = await generateDailyPlanWithGemini({
-      apiKey: cfg.geminiKey,
+    const plan = await generateDailyPlanWithAi({
+      groqApiKey: cfg.groqKey,
+      model: cfg.groqModel || undefined,
       tasks,
       userName,
       todayIso,
@@ -277,7 +288,7 @@ app.post('/api/plan', requireAuth, async (req, res) => {
       ...plan,
     });
   } catch (err) {
-    const parsed = parseGeminiError(err, IS_DEV);
+    const parsed = parseAiError(err, IS_DEV);
     console.error(`[ULTRON /api/plan error] status=${parsed.status}`);
     const fallback = buildSmartSchedule(tasks, todayIso, startHour);
     res.json({

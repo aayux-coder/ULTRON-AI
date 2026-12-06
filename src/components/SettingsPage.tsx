@@ -364,7 +364,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             <div className="space-y-2.5 text-xs">
               <ServiceStatusRow
-                label="Gemini AI"
+                label="Groq AI + Web Search"
                 state={apiStatus.geminiState}
                 detail={apiStatus.geminiMessage}
               />

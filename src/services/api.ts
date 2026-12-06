@@ -100,8 +100,8 @@ export async function fetchApiHealth(): Promise<ApiStatus> {
       ...data,
       geminiState: data.geminiConfigured ? 'configured' : 'unconfigured',
       geminiMessage: data.geminiConfigured
-        ? 'GEMINI_API_KEY configured on server.'
-        : 'GEMINI_API_KEY not configured (Demo Mode).',
+        ? 'GROQ_API_KEY configured on server.'
+        : 'GROQ_API_KEY not configured (Demo Mode).',
       elevenLabsState: data.elevenLabsConfigured ? 'configured' : 'unconfigured',
       elevenLabsMessage: data.elevenLabsConfigured
         ? 'ELEVENLABS_API_KEY configured on server.'
@@ -201,7 +201,7 @@ export async function sendChatToUltron(params: {
     };
     throw new Error(
       payload.message ||
-        `Gemini API request failed (HTTP ${res.status}). Check your server configuration and try again.`,
+        `AI request failed (HTTP ${res.status}). Check your server configuration and try again.`,
     );
   }
 
