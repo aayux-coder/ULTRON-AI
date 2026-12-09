@@ -52,7 +52,13 @@ type GroqMessage = {
   content: string;
 };
 
-const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b';
+const FALLBACK_GROQ_MODELS = [
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+  'openai/gpt-oss-120b',
+  'llama-3.3-70b-versatile',
+];
 
 export function parseAiError(err: unknown, isDev: boolean): ParsedAiHttpError {
   const error = err as { status?: unknown; code?: unknown; message?: unknown };
@@ -122,39 +128,57 @@ async function callGroq(params: {
   json?: boolean;
   maxTokens?: number;
 }): Promise<string> {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: params.model?.trim() || DEFAULT_GROQ_MODEL,
-      messages: params.messages,
-      temperature: params.temperature ?? 0.35,
-      max_tokens: params.maxTokens ?? 900,
-      ...(params.json ? { response_format: { type: 'json_object' } } : {}),
-    }),
-  });
+  const preferred = params.model?.trim() || DEFAULT_GROQ_MODEL;
+  const candidates = Array.from(new Set([preferred, ...FALLBACK_GROQ_MODELS]));
+  let lastError: AiRequestError | null = null;
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    choices?: Array<{ message?: { content?: string | null } }>;
-    error?: { message?: string; code?: string };
-  };
+  for (const model of candidates) {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages: params.messages,
+        temperature: params.temperature ?? 0.35,
+        max_tokens: params.maxTokens ?? 900,
+        ...(params.json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
 
-  if (!response.ok) {
-    throw new AiRequestError(
-      response.status,
-      `GROQ_${response.status}`,
-      payload.error?.message || `Groq request failed (HTTP ${response.status}).`,
-    );
+    const payload = (await response.json().catch(() => ({}))) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+      error?: { message?: string; code?: string };
+    };
+
+    if (!response.ok) {
+      lastError = new AiRequestError(
+        response.status,
+        `GROQ_${response.status}`,
+        payload.error?.message || `Groq request failed (HTTP ${response.status}).`,
+      );
+      if (response.status === 404) {
+        continue;
+      }
+      throw lastError;
+    }
+
+    const rawContent = payload.choices?.[0]?.message?.content?.trim() || '';
+    const content = rawContent.replace(/<think>[\s\S]*?<\/think>\s*/gi, '').trim();
+    if (!content) {
+      lastError = new AiRequestError(
+        502,
+        'GROQ_EMPTY_RESPONSE',
+        `Groq returned an empty response for model ${model}.`,
+      );
+      continue;
+    }
+    return content;
   }
 
-  const content = payload.choices?.[0]?.message?.content?.trim();
-  if (!content) {
-    throw new AiRequestError(502, 'GROQ_EMPTY_RESPONSE', 'Groq returned an empty response.');
-  }
-  return content;
+  throw lastError || new AiRequestError(502, 'GROQ_FAILED', 'Groq request failed.');
 }
 
 async function searchWithTavily(apiKey: string, query: string): Promise<{
@@ -251,7 +275,7 @@ export async function verifyAiConnection(params: {
   await callGroq({
     apiKey: params.groqApiKey,
     model: params.model,
-    maxTokens: 12,
+    maxTokens: 256,
     temperature: 0,
     messages: [{ role: 'user', content: 'Reply with exactly: ready' }],
   });
